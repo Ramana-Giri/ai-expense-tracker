@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "finance-agent": {
+      "type": "local",
+      "command": "backend/.venv/Scripts/python.exe",
+      "args": ["backend/mcp_server.py"],
+      "tools": [
+        "finance_monthly_summary",
+        "finance_search_transactions",
+        "finance_detect_duplicates",
+        "finance_spending_by_category",
+        "finance_suggest_categories",
+        "finance_tool_registry"
+      ]
+    }
+  }
+}

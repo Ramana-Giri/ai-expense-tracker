@@ -52,8 +52,11 @@ export default function Budgets() {
     }
 
     try {
-      // API call would go here
-      console.log('Adding budget:', formData)
+      await budgetAPI.create({
+        category_id: formData.category_id,
+        amount_paise: Math.round(Number(formData.amount_paise) * 100),
+        month: selectedMonth,
+      })
       setFormData({ category_id: null, amount_paise: '', month: selectedMonth })
       setIsModalOpen(false)
       await loadData()

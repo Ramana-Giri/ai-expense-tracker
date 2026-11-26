@@ -96,3 +96,19 @@ export const healthAPI = {
   check: () =>
     axios.get(`${API_BASE}/health`),
 }
+
+
+// Bank statement import
+export const statementAPI = {
+  upload: (formData) => axios.post(`${API_BASE}/statements/upload`, formData, { headers: { 'Content-Type': 'multipart/form-data' } }),
+  getJob: (jobId) => axios.get(`${API_BASE}/statements/jobs/${jobId}`),
+  history: () => axios.get(`${API_BASE}/statements/history`),
+}
+
+// Developer-only agent observability
+export const developerAPI = {
+  overview: () => axios.get(`${API_BASE}/agent/overview`),
+  tools: () => axios.get(`${API_BASE}/agent/tools`),
+  calls: () => axios.get(`${API_BASE}/agent/calls`),
+  execute: (tool_name, arguments_) => axios.post(`${API_BASE}/agent/execute`, { tool_name, arguments: arguments_ }),
+}

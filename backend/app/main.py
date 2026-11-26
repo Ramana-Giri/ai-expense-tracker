@@ -1,46 +1,19 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.config import get_settings
-from app.database import engine, Base
-from app import models
-from app.routes import auth, transactions, categories, dashboard, budgets, goals, ai
+from app.database import ensure_indexes, get_db
+from app.routes.mongo_api import router
 
-# Create tables
-Base.metadata.create_all(bind=engine)
-
-settings = get_settings()
-
-app = FastAPI(title="AI Expense Tracker", version="1.0.0")
-
-# Configure CORS
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[settings.frontend_url, "http://localhost:5173", "http://localhost:3000"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-# Include routers
-app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
-app.include_router(transactions.router, prefix="/api/transactions", tags=["transactions"])
-app.include_router(categories.router, prefix="/api/categories", tags=["categories"])
-app.include_router(dashboard.router, prefix="/api/dashboard", tags=["dashboard"])
-app.include_router(budgets.router, prefix="/api/budgets", tags=["budgets"])
-app.include_router(goals.router, prefix="/api/goals", tags=["goals"])
-app.include_router(ai.router, prefix="/api/ai", tags=["ai"])
-
-
+settings=get_settings()
+app=FastAPI(title="AI Expense Tracker — MongoDB + Agent Tools",version="2.0.0")
+app.add_middleware(CORSMiddleware,allow_origins=[settings.frontend_url,"http://localhost:5173","http://127.0.0.1:5173","http://localhost:3000"],allow_credentials=True,allow_methods=["*"],allow_headers=["*"])
+app.include_router(router,prefix="/api")
+@app.on_event("startup")
+def startup():
+    ensure_indexes()
 @app.get("/api/health")
-def health_check():
-    return {"status": "ok", "message": "AI Expense Tracker is running"}
-
-
+def health():
+    try:get_db().command("ping"); return {"status":"ok","database":"connected","database_name":settings.mongodb_database}
+    except Exception as exc:return {"status":"degraded","database":"disconnected","error":str(exc)}
 @app.get("/")
-def root():
-    return {"message": "AI Expense Tracker Backend API"}
-
-
-if __name__ == "__main__":
-    import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+def root():return {"message":"AI Expense Tracker API","docs":"/docs"}

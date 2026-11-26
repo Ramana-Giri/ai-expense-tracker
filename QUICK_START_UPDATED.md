@@ -145,3 +145,6 @@ Start tracking your expenses now:
 ```
 
 Happy expense tracking! 💰
+
+
+Windows/Python compatibility note: this build requires a modern Pydantic Core (>=2.33.2). If pip tries to compile pydantic-core 2.14.x, stop: that is an obsolete version for current Python releases. Check `python --version` and use the updated requirements.

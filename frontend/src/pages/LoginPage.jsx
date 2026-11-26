@@ -6,6 +6,7 @@ import { LogIn } from 'lucide-react'
 export default function LoginPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [loginType, setLoginType] = useState('user')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const { login } = useAuth()
@@ -17,16 +18,13 @@ export default function LoginPage() {
     setLoading(true)
 
     try {
-      console.log('Starting login process...')
-      const result = await login(email, password)
-      console.log('Login completed, redirecting to dashboard...')
+      const result = await login(email, password, loginType)
       
       // Give a moment for token to be set and user to be fetched
       setTimeout(() => {
         navigate('/dashboard')
       }, 500)
     } catch (err) {
-      console.error('Login failed:', err)
       const errorMessage = err.response?.data?.detail || 'Login failed. Please check your email and password.'
       setError(errorMessage)
     } finally {
@@ -58,6 +56,11 @@ export default function LoginPage() {
             </div>
           )}
 
+          <div className="grid grid-cols-2 gap-2 mb-5 rounded-lg bg-gray-100 p-1">
+            <button type="button" onClick={() => setLoginType('user')} className={`py-2 rounded-md text-sm font-semibold ${loginType === 'user' ? 'bg-white text-blue-700 shadow' : 'text-gray-600'}`}>User Login</button>
+            <button type="button" onClick={() => setLoginType('developer')} className={`py-2 rounded-md text-sm font-semibold ${loginType === 'developer' ? 'bg-white text-purple-700 shadow' : 'text-gray-600'}`}>Developer Login</button>
+          </div>
+          <p className="text-xs text-gray-500 mb-4">Developer access is restricted to email addresses allow-listed by the application administrator.</p>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -92,7 +95,7 @@ export default function LoginPage() {
               disabled={loading}
               className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white font-semibold py-2 px-4 rounded-lg transition-colors"
             >
-              {loading ? 'Signing in...' : 'Sign In'}
+              {loading ? 'Signing in...' : loginType === 'developer' ? 'Sign in to Developer Console' : 'Sign In'}
             </button>
           </form>
 

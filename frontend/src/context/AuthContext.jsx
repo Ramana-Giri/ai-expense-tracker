@@ -29,9 +29,7 @@ export const AuthProvider = ({ children }) => {
       }
 
       try {
-        console.log('Fetching user with token...')
         const response = await axios.get('/api/auth/me')
-        console.log('User fetched successfully:', response.data)
         setUser(response.data)
         setLoading(false)
       } catch (error) {
@@ -64,14 +62,13 @@ export const AuthProvider = ({ children }) => {
     }
   }
 
-  const login = async (email, password) => {
+  const login = async (email, password, role = 'user') => {
     try {
-      console.log('Attempting login for:', email)
       const response = await axios.post('/api/auth/login', {
         email,
         password,
+        role,
       })
-      console.log('Login successful, received token')
       const { access_token } = response.data
       
       // Set token immediately

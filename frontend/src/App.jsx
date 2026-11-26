@@ -11,9 +11,11 @@ import Goals from './pages/Goals'
 import Accounts from './pages/Accounts'
 import AIAssistant from './pages/AIAssistant'
 import Settings from './pages/Settings'
+import Statements from './pages/Statements'
+import DeveloperConsole from './pages/DeveloperConsole'
 
-const ProtectedRoute = ({ children }) => {
-  const { token, loading } = useAuth()
+const ProtectedRoute = ({ children, developerOnly = false }) => {
+  const { token, loading, user } = useAuth()
 
   if (loading) {
     return (
@@ -26,6 +28,7 @@ const ProtectedRoute = ({ children }) => {
   if (!token) {
     return <Navigate to="/login" replace />
   }
+  if (developerOnly && user?.role !== 'developer') return <Navigate to="/dashboard" replace />
 
   return children
 }
@@ -137,6 +140,8 @@ function AppRoutes() {
           </ProtectedRoute>
         }
       />
+      <Route path="/statements" element={<ProtectedRoute><DashboardLayout><Statements /></DashboardLayout></ProtectedRoute>} />
+      <Route path="/developer" element={<ProtectedRoute developerOnly><DashboardLayout><DeveloperConsole /></DashboardLayout></ProtectedRoute>} />
       <Route path="/" element={<Navigate to="/dashboard" replace />} />
     </Routes>
   )

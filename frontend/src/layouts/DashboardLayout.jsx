@@ -9,6 +9,8 @@ import {
   TrendingUp,
   MessageSquare,
   Settings,
+  Upload,
+  Terminal,
   LogOut,
   Menu,
   X,
@@ -25,7 +27,9 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
     { icon: TrendingUp, label: 'Goals', path: '/goals' },
     { icon: Wallet, label: 'Accounts', path: '/accounts' },
     { icon: MessageSquare, label: 'AI Assistant', path: '/ai-assistant' },
+    { icon: Upload, label: 'Import Statement', path: '/statements' },
     { icon: Settings, label: 'Settings', path: '/settings' },
+    ...(user?.role === 'developer' ? [{ icon: Terminal, label: 'Developer Console', path: '/developer' }] : []),
   ]
 
   const handleLogout = () => {
@@ -63,6 +67,7 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
         <div className="px-6 py-4 border-b border-gray-800">
           <p className="text-sm text-gray-400">Logged in as</p>
           <p className="text-white font-medium truncate">{user?.name}</p>
+          <p className="text-xs text-blue-300 mt-1">{user?.role === 'developer' ? 'Developer access' : 'User account'}</p>
         </div>
 
         {/* Navigation */}
