@@ -1,4 +1,10 @@
-from app.services.statement_parser import parse_statement, fingerprint
+import pytest
+
+from app.services.statement_parser import (
+    fingerprint,
+    parse_statement,
+    rows_from_pdf_tables,
+)
 
 
 def test_csv_debit_credit_and_category():
@@ -21,3 +27,19 @@ def test_fingerprint_is_stable():
     payload = b"Date,Description,Debit,Credit\n01-11-2026,UPI/SHOP,100.00,,\n"
     rows, _ = parse_statement("statement.csv", payload)
     assert fingerprint(7, rows[0]) == fingerprint(7, rows[0])
+
+
+def test_pdf_table_rows_keep_table_boundaries():
+    tables = [[
+        ["Date", "Narration", "Debit", "Credit"],
+        ["01-11-2026", "UPI/SHOP/DR", "120.00", None],
+    ]]
+    rows = list(rows_from_pdf_tables(tables))
+    assert len(rows) == 1
+    assert rows[0]["Narration"] == "UPI/SHOP/DR"
+
+
+def test_csv_cp1252_fallback_and_indian_amount():
+    csv_text = 'Date,Description,Debit,Credit\n01-11-2026,Café purchase,"1,250.00",\n'
+    rows, _ = parse_statement("statement.csv", csv_text.encode("cp1252"))
+    assert rows[0]["amount_paise"] == 125000

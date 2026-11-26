@@ -20,10 +20,7 @@ export default function LoginPage() {
     try {
       const result = await login(email, password, loginType)
       
-      // Give a moment for token to be set and user to be fetched
-      setTimeout(() => {
-        navigate('/dashboard')
-      }, 500)
+      navigate(result.user?.role === 'developer' ? '/developer' : '/dashboard')
     } catch (err) {
       const errorMessage = err.response?.data?.detail || 'Login failed. Please check your email and password.'
       setError(errorMessage)

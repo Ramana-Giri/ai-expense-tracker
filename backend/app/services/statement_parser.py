@@ -59,7 +59,7 @@ def extract_pdf_text(data: bytes):
         with pdfplumber.open(io.BytesIO(data)) as pdf:
             for page in pdf.pages:
                 text.append(page.extract_text() or "")
-                for table in page.extract_tables() or []: tables.extend(table)
+                tables.extend(page.extract_tables() or [])
     except Exception:
         pass
     full = "\n".join(text).strip()
@@ -79,6 +79,8 @@ def extract_pdf_text(data: bytes):
                 if hit: pytesseract.pytesseract.tesseract_cmd = str(hit)
             doc = fitz.open(stream=data, filetype="pdf")
             ocr = []
+            if doc.page_count > 150:
+                raise ValueError("PDF contains more than 150 pages. Split it into smaller statements.")
             for page in doc:
                 pix = page.get_pixmap(matrix=fitz.Matrix(2, 2), alpha=False)
                 img = Image.open(io.BytesIO(pix.tobytes("png"))).convert("RGB")
@@ -91,6 +93,8 @@ def extract_pdf_text(data: bytes):
 
 def rows_from_csv(data):
     sample = data.decode("utf-8-sig", errors="replace")
+    if "\ufffd" in sample:
+        sample = data.decode("cp1252", errors="replace")
     try: dialect = csv.Sniffer().sniff(sample[:4096], delimiters=",;\t|")
     except Exception: dialect = csv.excel
     return list(csv.DictReader(io.StringIO(sample), dialect=dialect))
@@ -141,11 +145,11 @@ def rows_from_pdf_text(text):
 def normalise_rows(rows):
     result = []
     for row in rows:
-        date = parse_date(field(row, {"date", "transactiondate", "valuedate", "valuedt", "txndate"}))
-        desc = field(row, {"description", "narration", "particulars", "transactiondetails", "transactionparticulars", "transactionremarks", "txnremarks", "remarks", "details", "transactiondescription"})
+        date = parse_date(field(row, {"date", "transactiondate", "valuedate", "valuedt", "txndate", "transactiondt", "postdate"}))
+        desc = field(row, {"description", "narration", "particulars", "transactiondetails", "transactionparticulars", "transactionremarks", "txnremarks", "remarks", "details", "transactiondescription", "transactionnarration", "merchantdetails"})
         if not date or not desc: continue
-        debit = money(field(row, {"debit", "withdrawal", "withdrawals", "dr", "debitamount", "withdrawalamount", "withdrawalamt", "withdrawaldr"}))
-        credit = money(field(row, {"credit", "deposit", "deposits", "cr", "creditamount", "depositamount", "depositamt", "depositcr"}))
+        debit = money(field(row, {"debit", "withdrawal", "withdrawals", "dr", "debitamount", "debitamountinr", "debitinr", "withdrawalamount", "withdrawalamt", "withdrawaldr"}))
+        credit = money(field(row, {"credit", "deposit", "deposits", "cr", "creditamount", "creditamountinr", "creditinr", "depositamount", "depositamt", "depositcr"}))
         amount_value = field(row, {"amount", "transactionamount", "txnamount", "amountinr"})
         if debit or credit:
             if debit > 0: amount, direction = debit, "expense"
@@ -156,7 +160,7 @@ def normalise_rows(rows):
             direction = "income" if any(x in typ for x in ["credit", "cr", "deposit", "received"]) or money(amount_value) < 0 else "expense"
         else: continue
         if amount <= 0: continue
-        reference = str(field(row, {"referenceno", "refno", "utr", "rrn", "transactionid", "txnid"}) or "").strip()
+        reference = str(field(row, {"referenceno", "refno", "utr", "rrn", "transactionid", "txnid", "chequeno", "chqno"}) or "").strip()
         merchant = str(desc).strip()
         result.append({"transaction_date": date, "description": merchant[:500], "merchant": merchant[:160], "amount_paise": int(amount), "transaction_type": direction, "payment_method": "Bank statement", "notes": reference and f"Reference: {reference}" or "Imported from statement", "reference": reference, "category_name": classify(merchant, direction)})
     return result

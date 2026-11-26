@@ -71,6 +71,10 @@ class LoginIn(BaseModel): email: EmailStr; password: str; role: str = "user"
 @router.post("/auth/register")
 def register(payload: RegisterIn):
     email = payload.email.lower().strip()
+    if not payload.name.strip():
+        raise HTTPException(400, "Name is required")
+    if len(payload.password.encode("utf-8")) > 72:
+        raise HTTPException(400, "Password must be at most 72 UTF-8 bytes")
     if db.users.find_one({"email": email}): raise HTTPException(409, "Email already registered")
     settings = get_settings(); role = "developer" if email in settings.developer_email_set else "user"
     user = {"id": next_id("users"), "name": payload.name.strip(), "email": email, "password_hash": hash_password(payload.password), "role": role, "created_at": now()}
@@ -89,11 +93,65 @@ def login(payload: LoginIn):
     if requested_role != user.get("role", "user"):
         raise HTTPException(403, "This account is not enabled for the selected login type")
     token = create_access_token({"sub": str(user["id"]), "role": user.get("role", "user")})
-    return {"access_token": token, "token_type": "bearer"}
+    return {"access_token": token, "token_type": "bearer", "user": public_user(user)}
 @router.get("/auth/me")
 def me(user=Depends(get_current_user)): return public_user(user)
 @router.post("/auth/logout")
 def logout(): return {"message": "Logged out"}
+
+# ---------- Payment methods ----------
+DEFAULT_PAYMENT_METHODS = ["Credit Card", "Debit Card", "Cash", "UPI", "Bank Transfer", "Cheque", "Other"]
+
+
+@router.get("/payment-methods")
+def list_payment_methods(user=Depends(get_current_user)):
+    custom = list(db.payment_methods.find({"user_id": user["id"]}, {"_id": 0, "user_id": 0}))
+    custom_names = {item["name"].casefold() for item in custom}
+    defaults = [
+        {"id": None, "name": name, "is_default": True}
+        for name in DEFAULT_PAYMENT_METHODS
+        if name.casefold() not in custom_names
+    ]
+    return defaults + sorted(custom, key=lambda item: item["name"].lower())
+
+
+@router.post("/payment-methods")
+def create_payment_method(payload: dict, user=Depends(get_current_user)):
+    name = str(payload.get("name", "")).strip()
+    if not name or len(name) > 60:
+        raise HTTPException(400, "Payment method name is required (maximum 60 characters)")
+    if name.casefold() in {x.casefold() for x in DEFAULT_PAYMENT_METHODS}:
+        raise HTTPException(409, "That payment method is already available by default")
+    doc = {"id": next_id("payment_methods"), "user_id": user["id"], "name": name, "is_default": False, "created_at": now()}
+    try:
+        db.payment_methods.insert_one(doc)
+    except DuplicateKeyError:
+        raise HTTPException(409, "Payment method already exists")
+    return {"id": doc["id"], "name": doc["name"], "is_default": False}
+
+
+@router.put("/payment-methods/{method_id}")
+def update_payment_method(method_id: int, payload: dict, user=Depends(get_current_user)):
+    item = db.payment_methods.find_one({"id": method_id, "user_id": user["id"]})
+    if not item:
+        raise HTTPException(404, "Custom payment method not found")
+    name = str(payload.get("name", item["name"])).strip()
+    if not name or len(name) > 60 or name.casefold() in {x.casefold() for x in DEFAULT_PAYMENT_METHODS}:
+        raise HTTPException(400, "Choose a unique payment method name (maximum 60 characters)")
+    try:
+        db.payment_methods.update_one({"id": method_id, "user_id": user["id"]}, {"$set": {"name": name}})
+    except DuplicateKeyError:
+        raise HTTPException(409, "Payment method already exists")
+    return {"id": method_id, "name": name, "is_default": False}
+
+
+@router.delete("/payment-methods/{method_id}")
+def delete_payment_method(method_id: int, user=Depends(get_current_user)):
+    result = db.payment_methods.delete_one({"id": method_id, "user_id": user["id"]})
+    if not result.deleted_count:
+        raise HTTPException(404, "Custom payment method not found")
+    return {"message": "Payment method deleted"}
+
 
 # ---------- Categories ----------
 @router.get("/categories")
@@ -124,7 +182,9 @@ def delete_category(category_id: int, user=Depends(get_current_user)):
 @router.get("/transactions")
 def transactions(category_id: Optional[int] = None, transaction_type: Optional[str] = None, start_date: Optional[datetime] = None, end_date: Optional[datetime] = None, min_amount: Optional[int] = None, max_amount: Optional[int] = None, search_query: Optional[str] = None, skip: int = 0, limit: int = 100, user=Depends(get_current_user)):
     q = {"user_id": user["id"]}
-    if category_id: q["category_id"] = category_id
+    skip = max(0, skip)
+    limit = max(1, min(limit, 500))
+    if category_id is not None: q["category_id"] = category_id
     if transaction_type: q["transaction_type"] = transaction_type
     if start_date or end_date:
         q["transaction_date"] = {}
@@ -135,7 +195,7 @@ def transactions(category_id: Optional[int] = None, transaction_type: Optional[s
         if min_amount is not None: q["amount_paise"]["$gte"] = min_amount
         if max_amount is not None: q["amount_paise"]["$lte"] = max_amount
     if search_query: q["$or"] = [{"description": {"$regex": re.escape(search_query), "$options": "i"}}, {"merchant": {"$regex": re.escape(search_query), "$options": "i"}}]
-    return [txn_response(t) for t in db.transactions.find(q).sort("transaction_date", -1).skip(skip).limit(min(limit, 500))]
+    return [txn_response(t) for t in db.transactions.find(q).sort("transaction_date", -1).skip(skip).limit(limit)]
 @router.post("/transactions")
 def create_transaction(payload: dict, user=Depends(get_current_user)):
     typ = payload.get("transaction_type"); cat = db.categories.find_one({"id": payload.get("category_id"), "user_id": user["id"]})
@@ -143,7 +203,11 @@ def create_transaction(payload: dict, user=Depends(get_current_user)):
     doc = {"id": next_id("transactions"), "user_id": user["id"], "category_id": cat["id"], "amount_paise": int(payload.get("amount_paise", 0)), "transaction_type": typ, "description": str(payload.get("description", "")).strip(), "merchant": payload.get("merchant"), "transaction_date": as_datetime(payload.get("transaction_date")) if payload.get("transaction_date") else now(), "payment_method": payload.get("payment_method"), "notes": payload.get("notes"), "created_at": now(), "updated_at": now(), "source": "manual"}
     if doc["amount_paise"] <= 0 or not doc["description"]: raise HTTPException(400, "Positive amount and description are required")
     doc["fingerprint"] = fingerprint(user["id"], {"transaction_date": doc["transaction_date"], "amount_paise": doc["amount_paise"], "transaction_type": doc["transaction_type"], "description": doc["description"], "reference": ""})
-    db.transactions.insert_one(doc); return txn_response(doc)
+    try:
+        db.transactions.insert_one(doc)
+    except DuplicateKeyError:
+        raise HTTPException(409, "This transaction appears to already exist")
+    return txn_response(doc)
 @router.get("/transactions/export/csv")
 def export_transactions(user=Depends(get_current_user)):
     out = StringIO(); writer = csv.writer(out); writer.writerow(["Date", "Description", "Category", "Type", "Amount INR", "Merchant", "Payment Method", "Notes"])
@@ -162,11 +226,19 @@ def update_transaction(transaction_id: int, payload: dict, user=Depends(get_curr
     if "transaction_date" in allowed: allowed["transaction_date"] = as_datetime(allowed["transaction_date"])
     t = db.transactions.find_one({"id": transaction_id, "user_id": user["id"]})
     if not t: raise HTTPException(404, "Transaction not found")
-    if "category_id" in allowed and not db.categories.find_one({"id": allowed["category_id"], "user_id": user["id"]}): raise HTTPException(404, "Category not found")
+    if "category_id" in allowed:
+        new_category = db.categories.find_one({"id": allowed["category_id"], "user_id": user["id"]})
+        if not new_category:
+            raise HTTPException(404, "Category not found")
+        if new_category["transaction_type"] != t["transaction_type"]:
+            raise HTTPException(400, "Category type must match the transaction type")
     allowed["updated_at"] = now()
     merged = {**t, **allowed}
     allowed["fingerprint"] = fingerprint(user["id"], {"transaction_date": merged["transaction_date"], "amount_paise": merged["amount_paise"], "transaction_type": merged["transaction_type"], "description": merged["description"], "reference": merged.get("reference", "")})
-    db.transactions.update_one({"id": transaction_id, "user_id": user["id"]}, {"$set": allowed})
+    try:
+        db.transactions.update_one({"id": transaction_id, "user_id": user["id"]}, {"$set": allowed})
+    except DuplicateKeyError:
+        raise HTTPException(409, "The updated transaction would duplicate another transaction")
     return txn_response(db.transactions.find_one({"id": transaction_id, "user_id": user["id"]}))
 @router.delete("/transactions/{transaction_id}")
 def delete_transaction(transaction_id: int, user=Depends(get_current_user)):
@@ -283,8 +355,10 @@ def audit(user_id, tool_name, payload, status="success", actor="agent"):
 async def upload_statement(background_tasks:BackgroundTasks,file:UploadFile=File(...),user=Depends(get_current_user)):
     name=file.filename or "statement"; ext=name.lower().rsplit(".",1)[-1]
     if ext not in ["pdf","csv","xlsx","xlsm"]: raise HTTPException(400,"Upload PDF, CSV or Excel statement")
-    raw=await file.read()
-    if not raw or len(raw)>20*1024*1024: raise HTTPException(413,"File is empty or exceeds 20 MB")
+    max_bytes = get_settings().max_statement_size_mb * 1024 * 1024
+    raw = await file.read(max_bytes + 1)
+    if not raw or len(raw) > max_bytes:
+        raise HTTPException(413, f"File is empty or exceeds {get_settings().max_statement_size_mb} MB")
     job_id=str(ObjectId()); doc={"job_id":job_id,"user_id":user["id"],"filename":name,"status":"queued","stage":"Queued for processing","progress":0,"created_at":now()}
     db.statement_jobs.insert_one(doc); background_tasks.add_task(process_statement_job,job_id,user["id"],name,raw)
     return {"job_id":job_id,"status":"queued","message":"Statement accepted for processing"}
@@ -315,11 +389,11 @@ def delete_ai_key(user=Depends(get_current_user)):return {"message":"No external
 def list_agent_tools(user=Depends(require_developer)):
     return [{"name":name,"description":meta["description"],"input_schema":meta["input_schema"],"risk":meta["risk"]} for name,meta in TOOL_REGISTRY.items()]
 @router.get("/agent/calls")
-def list_agent_calls(limit:int=Query(100,ge=1,le=500),user=Depends(require_developer)):
+def list_agent_calls(limit: int = Query(100, ge=1, le=500), user=Depends(require_developer)):
     return list(db.agent_tool_calls.find({}, {"_id":0}).sort("created_at",-1).limit(limit))
 @router.get("/agent/overview")
 def agent_overview(user=Depends(require_developer)):
-    return {"registered_tools":len(TOOL_REGISTRY),"total_calls":db.agent_tool_calls.count_documents({}),"successful_calls":db.agent_tool_calls.count_documents({"status":"success"}),"failed_calls":db.agent_tool_calls.count_documents({"status":"failed"}),"latest_calls":list(db.agent_tool_calls.find({}, {"_id":0}).sort("created_at",-1).limit(8))}
+    return {"registered_tools": len(TOOL_REGISTRY), "total_calls": db.agent_tool_calls.count_documents({}), "successful_calls": db.agent_tool_calls.count_documents({"status": "success"}), "failed_calls": db.agent_tool_calls.count_documents({"status": "failed"}), "total_runs": db.agent_runs.count_documents({}), "failed_runs": db.agent_runs.count_documents({"status": "failed"}), "latest_calls": list(db.agent_tool_calls.find({}, {"_id": 0}).sort("created_at", -1).limit(8))}
 @router.post("/agent/execute")
 def execute_agent_tool(payload:dict,user=Depends(require_developer)):
     name=payload.get("tool_name"); args=payload.get("arguments",{})
@@ -331,14 +405,16 @@ def execute_agent_tool(payload:dict,user=Depends(require_developer)):
         raise HTTPException(400,str(exc))
 
 @router.post("/ai/chat")
-def ai_chat(payload:dict,user=Depends(get_current_user)):
-    msg=str(payload.get("message", "")).strip()
-    if not msg:raise HTTPException(400,"Message is required")
-    # User-facing deterministic financial assistant: no write actions and no invented figures.
-    low=msg.lower(); steps=[]
-    if any(k in low for k in ["spent","expense","spending","income","balance","transaction"]):
-        result=execute_tool("get_monthly_summary",{},user["id"],actor="user_agent")
-        steps.append({"step":"Read monthly transaction totals","status":"completed","tool_call":{"tool_name":"get_monthly_summary","parameters":{}},"tool_result":{"tool_name":"get_monthly_summary","result":result,"success":True}})
-        response=f"This month, recorded income is ₹{result['income_paise']/100:,.2f} and recorded expenses are ₹{result['expense_paise']/100:,.2f}. Net recorded cash flow is ₹{(result['income_paise']-result['expense_paise'])/100:,.2f}."
-    else: response="I can currently summarise your recorded income and expenses. Try asking: 'How much did I spend this month?' or upload a bank statement to build your transaction history."
-    return {"response":response,"execution_steps":steps,"error":None}
+def ai_chat(payload: dict, user=Depends(get_current_user)):
+    from app.services.agent_orchestrator import run_finance_agent
+    message = str(payload.get("message", "")).strip()
+    if not message:
+        raise HTTPException(400, "Message is required")
+    if len(message) > 1000:
+        raise HTTPException(400, "Message must be 1000 characters or fewer")
+    return run_finance_agent(message, user["id"])
+
+
+@router.get("/agent/runs")
+def list_agent_runs(limit: int = Query(50, ge=1, le=200), user=Depends(require_developer)):
+    return list(db.agent_runs.find({}, {"_id": 0}).sort("created_at", -1).limit(limit))

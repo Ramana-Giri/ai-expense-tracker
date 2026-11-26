@@ -1,196 +1,119 @@
-import React, { useState, useEffect } from 'react'
-import { Plus, Trash2, Edit2, CreditCard } from 'lucide-react'
-
-const DEFAULT_PAYMENT_METHODS = [
-  'Credit Card',
-  'Debit Card',
-  'Cash',
-  'UPI',
-  'Bank Transfer',
-  'Cheque',
-  'Other'
-]
+import React, { useEffect, useState } from 'react'
+import { Plus, Trash2, Pencil, CreditCard, X, Check, Loader2 } from 'lucide-react'
+import { paymentMethodAPI } from '../utils/api'
 
 export default function Accounts() {
-  const [paymentMethods, setPaymentMethods] = useState(DEFAULT_PAYMENT_METHODS)
+  const [methods, setMethods] = useState([])
   const [newMethod, setNewMethod] = useState('')
-  const [editingIndex, setEditingIndex] = useState(null)
+  const [editingId, setEditingId] = useState(null)
   const [editingValue, setEditingValue] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
 
-  // Load custom payment methods from localStorage
-  useEffect(() => {
-    const saved = localStorage.getItem('paymentMethods')
-    if (saved) {
-      setPaymentMethods(JSON.parse(saved))
+  const load = async () => {
+    try {
+      const response = await paymentMethodAPI.getAll()
+      setMethods(response.data)
+      setError('')
+    } catch (e) {
+      setError(e.response?.data?.detail || 'Could not load payment methods')
+    } finally {
+      setLoading(false)
     }
-  }, [])
-
-  const saveToLocalStorage = (methods) => {
-    localStorage.setItem('paymentMethods', JSON.stringify(methods))
   }
 
-  const handleAddMethod = () => {
+  useEffect(() => { load() }, [])
+
+  const add = async (e) => {
+    e.preventDefault()
     if (!newMethod.trim()) return
-    
-    if (paymentMethods.includes(newMethod)) {
-      alert('This payment method already exists')
-      return
+    setSaving(true)
+    setError('')
+    try {
+      await paymentMethodAPI.create({ name: newMethod.trim() })
+      setNewMethod('')
+      await load()
+    } catch (e) {
+      setError(e.response?.data?.detail || 'Could not add payment method')
+    } finally {
+      setSaving(false)
     }
-
-    const updated = [...paymentMethods, newMethod.trim()]
-    setPaymentMethods(updated)
-    saveToLocalStorage(updated)
-    setNewMethod('')
   }
 
-  const handleDeleteMethod = (index) => {
-    if (DEFAULT_PAYMENT_METHODS.includes(paymentMethods[index])) {
-      alert('Cannot delete default payment methods')
-      return
-    }
-
-    const updated = paymentMethods.filter((_, i) => i !== index)
-    setPaymentMethods(updated)
-    saveToLocalStorage(updated)
-  }
-
-  const handleEditStart = (index) => {
-    setEditingIndex(index)
-    setEditingValue(paymentMethods[index])
-  }
-
-  const handleEditSave = (index) => {
+  const save = async (id) => {
     if (!editingValue.trim()) return
-    
-    const updated = [...paymentMethods]
-    updated[index] = editingValue.trim()
-    setPaymentMethods(updated)
-    saveToLocalStorage(updated)
-    setEditingIndex(null)
-    setEditingValue('')
+    setSaving(true)
+    setError('')
+    try {
+      await paymentMethodAPI.update(id, { name: editingValue.trim() })
+      setEditingId(null)
+      setEditingValue('')
+      await load()
+    } catch (e) {
+      setError(e.response?.data?.detail || 'Could not update payment method')
+    } finally {
+      setSaving(false)
+    }
   }
 
-  const handleEditCancel = () => {
-    setEditingIndex(null)
-    setEditingValue('')
+  const remove = async (id) => {
+    if (!window.confirm('Delete this custom payment method?')) return
+    setError('')
+    try {
+      await paymentMethodAPI.delete(id)
+      await load()
+    } catch (e) {
+      setError(e.response?.data?.detail || 'Could not delete payment method')
+    }
   }
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-3xl font-bold text-gray-900">Accounts & Payment Methods</h1>
-        <p className="text-gray-600 mt-1">Manage your payment methods and accounts</p>
-      </div>
+    <div className="mx-auto max-w-4xl space-y-6">
+      <header>
+        <h1 className="text-3xl font-bold tracking-tight text-slate-900">Accounts & payment methods</h1>
+        <p className="mt-1 text-sm text-slate-500">Manage the payment methods available when recording transactions. Your custom methods are stored in MongoDB.</p>
+      </header>
 
-      {/* Add New Payment Method */}
-      <div className="bg-white rounded-lg shadow p-6">
-        <h2 className="text-lg font-semibold text-gray-900 mb-4">Add Payment Method</h2>
-        <div className="flex gap-3">
-          <input
-            type="text"
-            value={newMethod}
-            onChange={(e) => setNewMethod(e.target.value)}
-            onKeyPress={(e) => e.key === 'Enter' && handleAddMethod()}
-            placeholder="e.g., Amazon Pay, Wallet, etc."
-            className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-          />
-          <button
-            onClick={handleAddMethod}
-            className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition font-medium"
-          >
-            <Plus size={18} />
-            Add
-          </button>
+      {error && <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div>}
+
+      <form onSubmit={add} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <label className="mb-2 block text-sm font-semibold text-slate-700">Add a payment method</label>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <input value={newMethod} onChange={e => setNewMethod(e.target.value)} maxLength={60} placeholder="e.g. Amazon Pay, Wallet" className="min-w-0 flex-1 rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"/>
+          <button disabled={saving || !newMethod.trim()} className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"><Plus size={17}/>{saving ? 'Saving…' : 'Add method'}</button>
         </div>
-      </div>
+      </form>
 
-      {/* Payment Methods List */}
-      <div className="bg-white rounded-lg shadow overflow-hidden">
-        <div className="p-6 border-b border-gray-200">
-          <h2 className="text-lg font-semibold text-gray-900">Your Payment Methods</h2>
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+          <div><h2 className="font-semibold text-slate-900">Available payment methods</h2><p className="mt-0.5 text-xs text-slate-500">Default methods are protected; custom methods can be edited or removed.</p></div>
+          <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">{methods.length} methods</span>
         </div>
-
-        {paymentMethods.length === 0 ? (
-          <div className="p-12 text-center text-gray-500">
-            <CreditCard size={48} className="mx-auto mb-4 text-gray-400" />
-            <p>No payment methods configured</p>
-          </div>
-        ) : (
-          <div className="divide-y divide-gray-200">
-            {paymentMethods.map((method, index) => (
-              <div key={index} className="p-4 flex items-center justify-between hover:bg-gray-50">
-                <div className="flex items-center gap-3">
-                  <CreditCard size={20} className="text-blue-600" />
-                  {editingIndex === index ? (
-                    <input
-                      type="text"
-                      value={editingValue}
-                      onChange={(e) => setEditingValue(e.target.value)}
-                      className="px-2 py-1 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      autoFocus
-                    />
-                  ) : (
-                    <div>
-                      <p className="font-medium text-gray-900">{method}</p>
-                      {DEFAULT_PAYMENT_METHODS.includes(method) && (
-                        <p className="text-xs text-gray-500">Default</p>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex gap-2">
-                  {editingIndex === index ? (
-                    <>
-                      <button
-                        onClick={() => handleEditSave(index)}
-                        className="px-3 py-1 bg-green-600 text-white rounded text-sm hover:bg-green-700 transition"
-                      >
-                        Save
-                      </button>
-                      <button
-                        onClick={handleEditCancel}
-                        className="px-3 py-1 bg-gray-300 text-gray-700 rounded text-sm hover:bg-gray-400 transition"
-                      >
-                        Cancel
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      {!DEFAULT_PAYMENT_METHODS.includes(method) && (
-                        <>
-                          <button
-                            onClick={() => handleEditStart(index)}
-                            className="p-2 text-blue-600 hover:bg-blue-50 rounded transition"
-                            title="Edit"
-                          >
-                            <Edit2 size={16} />
-                          </button>
-                          <button
-                            onClick={() => handleDeleteMethod(index)}
-                            className="p-2 text-red-600 hover:bg-red-50 rounded transition"
-                            title="Delete"
-                          >
-                            <Trash2 size={16} />
-                          </button>
-                        </>
-                      )}
-                    </>
-                  )}
+        {loading ? <div className="flex items-center justify-center gap-2 p-12 text-sm text-slate-500"><Loader2 className="animate-spin" size={17}/> Loading methods…</div> : (
+          <div className="divide-y divide-slate-100">
+            {methods.map(method => <div key={method.id ?? `default-${method.name}`} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="rounded-xl bg-indigo-50 p-2.5 text-indigo-600"><CreditCard size={18}/></div>
+                <div className="min-w-0">
+                  {editingId === method.id ? <input value={editingValue} onChange={e => setEditingValue(e.target.value)} maxLength={60} className="rounded-lg border border-slate-300 px-2 py-1 text-sm outline-none focus:border-indigo-400"/> : <p className="truncate text-sm font-semibold text-slate-800">{method.name}</p>}
+                  <p className="mt-0.5 text-xs text-slate-400">{method.is_default ? 'Built-in' : 'Saved to your account'}</p>
                 </div>
               </div>
-            ))}
+              {!method.is_default && <div className="flex items-center gap-1">
+                {editingId === method.id ? <>
+                  <button disabled={saving} onClick={() => save(method.id)} className="rounded-lg p-2 text-emerald-600 hover:bg-emerald-50" title="Save"><Check size={17}/></button>
+                  <button onClick={() => setEditingId(null)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" title="Cancel"><X size={17}/></button>
+                </> : <>
+                  <button onClick={() => { setEditingId(method.id); setEditingValue(method.name) }} className="rounded-lg p-2 text-indigo-600 hover:bg-indigo-50" title="Edit"><Pencil size={16}/></button>
+                  <button onClick={() => remove(method.id)} className="rounded-lg p-2 text-rose-600 hover:bg-rose-50" title="Delete"><Trash2 size={16}/></button>
+                </>}
+              </div>}
+            </div>)}
+            {!methods.length && <p className="p-10 text-center text-sm text-slate-500">No payment methods configured.</p>}
           </div>
         )}
-      </div>
-
-      {/* Info Box */}
-      <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-        <p className="text-sm text-blue-900">
-          <strong>💡 Tip:</strong> Custom payment methods you add here will appear in the transaction form. Default methods cannot be deleted.
-        </p>
-      </div>
+      </section>
     </div>
   )
 }

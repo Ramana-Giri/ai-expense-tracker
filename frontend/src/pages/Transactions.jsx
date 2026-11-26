@@ -89,23 +89,8 @@ export default function Transactions() {
     setDeleteDialog({ isOpen: true, transaction })
   }
 
-  const handleModalSuccess = async (data) => {
-    try {
-      if (editingTransaction) {
-        // Update transaction (API call would go here in Stage 2)
-        console.log('Updating transaction:', editingTransaction.id, data)
-        await transactionAPI.update(editingTransaction.id, data)
-      } else {
-        // Create transaction (API call would go here in Stage 2)
-        console.log('Creating transaction:', data)
-        await transactionAPI.create(data)
-      }
-      // Reload transactions
-      await loadData()
-    } catch (err) {
-      console.error('Error saving transaction:', err)
-      setError('Failed to save transaction')
-    }
+  const handleModalSuccess = async () => {
+    await loadData()
   }
 
   const handleDeleteConfirm = async () => {
@@ -122,13 +107,18 @@ export default function Transactions() {
 
   const handleExportCSV = async () => {
     try {
-      // const response = await transactionAPI.export(filters)
-      // Create download link
-      console.log('Exporting CSV with filters:', filters)
-      setError('CSV export coming soon!')
+      const response = await transactionAPI.export()
+      const url = window.URL.createObjectURL(new Blob([response.data], { type: 'text/csv;charset=utf-8;' }))
+      const link = document.createElement('a')
+      link.href = url
+      link.download = 'transactions.csv'
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      window.URL.revokeObjectURL(url)
     } catch (err) {
       console.error('Error exporting:', err)
-      setError('Failed to export transactions')
+      setError(err.response?.data?.detail || 'Failed to export transactions')
     }
   }
 

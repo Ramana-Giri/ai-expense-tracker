@@ -12,8 +12,8 @@ try:
 except Exception:
     pass
 from mcp.server.fastmcp import FastMCP
-from app.database import get_db, next_id
-from app.services.agent_tools import execute_tool, TOOL_REGISTRY
+from app.database import get_db
+from app.services.agent_tools import execute_tool
 
 mcp = FastMCP("finance-agent")
 
@@ -54,9 +54,7 @@ def finance_suggest_categories(limit: int = 50) -> dict:
 @mcp.tool()
 def finance_tool_registry() -> dict:
     """Describe the finance tools available to this Copilot CLI session."""
-    uid = developer_user_id()
-    get_db().agent_tool_calls.insert_one({"id": next_id("agent_tool_calls"), "user_id": uid, "tool_name": "finance_tool_registry", "input": {}, "result": {"tool_count": len(TOOL_REGISTRY)}, "status": "success", "actor": "github_copilot_cli", "created_at": __import__("datetime").datetime.utcnow()})
-    return {"tools": [{"name": n, **m} for n, m in TOOL_REGISTRY.items()], "developer_user_id": uid}
+    return execute_tool("finance_tool_registry", {}, developer_user_id(), actor="github_copilot_cli")
 
 if __name__ == "__main__":
     mcp.run(transport="stdio")

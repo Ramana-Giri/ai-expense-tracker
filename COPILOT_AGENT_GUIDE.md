@@ -1,30 +1,78 @@
-# Finance Agent — GitHub Copilot CLI
+# GitHub Copilot CLI — Finance Agent Setup
 
-This project exposes its finance data operations to GitHub Copilot CLI through the local MCP server configured in `.mcp.json`.
+The finance agent is exposed to GitHub Copilot CLI as a local Model Context Protocol (MCP) server.
 
-## Start the stack
+**Important separation:** the React/FastAPI application does not launch GitHub Copilot CLI as a child process. You run Copilot CLI in a developer terminal. It starts `backend/mcp_server.py` over stdio and can call the registered finance tools. This keeps user requests and developer agent access separated.
 
-1. Start MongoDB-backed FastAPI from `backend` with the `.venv` active.
-2. Register and log in using an email included in `DEVELOPER_EMAILS`.
-3. Set `FINANCE_MCP_DEVELOPER_EMAIL` to that same developer email in `backend/.env`.
-4. From the repository root, start `copilot`. Trust the workspace when prompted so Copilot CLI loads `.mcp.json`.
-5. Run `/mcp list` and verify `finance-agent` is connected.
+## Before starting
 
-## Suggested prompts
+1. Configure MongoDB Atlas in `backend/.env`.
+2. Set `DEVELOPER_EMAILS` to an email address allowed to use the developer role.
+3. Set `FINANCE_MCP_DEVELOPER_EMAIL` to the same email address.
+4. Register that email in the web app (or log in after adding the allow-list).
+5. Confirm the account can use Developer Login and open `/developer`.
+6. Create the backend virtual environment and install `backend/requirements.txt`.
+7. Install and authenticate GitHub Copilot CLI using your GitHub account/subscription.
 
-- "Use finance-agent tools to summarise my current month income and expenses. Cite the figures returned by the tool."
-- "Search my transactions for Swiggy and show the most recent records. Do not alter any records."
-- "Check for possible duplicate transactions over the last 60 days. Explain why each group may be a duplicate; do not delete anything."
-- "Analyse current-month category totals and identify the largest categories. Use the actual tool output only."
-- "Suggest categories for transactions currently classified as Other. Show the proposed mappings for review; do not apply changes."
+The MCP server loads `backend/.env`, checks that the configured email belongs to a MongoDB user with `role=developer`, and then exposes tools for that developer account.
 
-## Safety contract
+## Workspace MCP configuration
 
-- Tools are scoped to the developer account named by `FINANCE_MCP_DEVELOPER_EMAIL` and require that account to have the `developer` role in MongoDB.
-- All finance tool invocations are recorded in `agent_tool_calls` and shown in the web Developer Console.
-- The currently exposed MCP tools are read-only. The category tool returns proposals only.
-- Never ask Copilot to obtain or store UPI PINs, OTPs, bank passwords, or credentials.
-- Never infer a transaction, merchant, balance or financial fact that is absent from tool output.
-- No tool can initiate a payment, transfer money, delete a transaction or modify a bank account.
+The project root `.mcp.json` is configured for the Windows virtual environment created at `backend/.venv`. Start Copilot CLI from the repository root so it discovers the workspace `.mcp.json`.
 
-Copilot CLI is a separate developer-facing agent client. The normal user web dashboard does not execute a local Copilot CLI process.
+```powershell
+cd D:\Pilot\expense\ai-expense-tracker
+copilot
+```
+
+On the first launch, approve/trust the workspace MCP configuration when Copilot CLI asks. Then use `/mcp` or `/mcp list` to verify the finance server is connected and its tools are visible.
+
+If your virtual environment is stored elsewhere, edit `.mcp.json` to point `command` to the correct Python executable. For example, the Windows command path is `backend/.venv/Scripts/python.exe` when the config uses `cwd: backend`.
+
+## Registered tools
+
+| Tool | Purpose | Access |
+|---|---|---|
+| `finance_monthly_summary` | Current-month income, expenses and net cash flow | Read-only |
+| `finance_search_transactions` | Search the configured developer's transactions | Read-only |
+| `finance_detect_duplicates` | Find possible duplicate groups | Read-only |
+| `finance_spending_by_category` | Current-month category totals | Read-only |
+| `finance_suggest_categories` | Suggest categories for `Other` expenses; does not apply them | Read-only |
+| `finance_tool_registry` | Describe available finance tools | Read-only |
+
+Every tool call is persisted in `agent_tool_calls` with actor `github_copilot_cli`, input, result, status, timestamp and duration. Developer Console shows these calls.
+
+## Useful Copilot prompts
+
+- "Use the finance tool registry and summarize my current-month income and expenses."
+- "Search my transactions for Swiggy and report the matching dates and amounts."
+- "Find possible duplicate transactions from the last 90 days. Do not delete anything."
+- "Show my current-month spending by category."
+- "Suggest categories for transactions marked Other. Do not apply any changes."
+
+## Troubleshooting
+
+### Server does not appear
+
+- Run Copilot CLI from the repository root.
+- Confirm `.mcp.json` is valid JSON.
+- Check the `cwd` and Python executable in `.mcp.json`.
+- Run `copilot mcp list` or `/mcp list`.
+- Confirm the workspace folder is trusted.
+
+### MCP server reports developer account not found
+
+- Confirm `backend/.env` has `FINANCE_MCP_DEVELOPER_EMAIL`.
+- Confirm the same email is in `DEVELOPER_EMAILS`.
+- Confirm that email has registered and its MongoDB user document has `role: developer`.
+- Check MongoDB Atlas connectivity.
+
+### Server process exits
+
+From `backend`, activate `.venv` and run:
+
+```powershell
+python mcp_server.py
+```
+
+The process waits for MCP stdio messages; it is not a browser URL. Stop it with Ctrl+C after diagnosing.

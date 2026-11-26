@@ -158,8 +158,8 @@ export default function Dashboard() {
               <LineChart data={spendingTrend}>
                 <CartesianGrid strokeDasharray="3 3" />
                 <XAxis dataKey="date" />
-                <YAxis />
-                <Tooltip />
+                <YAxis tickFormatter={(value) => `₹${Math.round(value / 100).toLocaleString("en-IN")}`} />
+                <Tooltip formatter={(value) => formatCurrency(value)} />
                 <Legend />
                 <Line
                   type="monotone"

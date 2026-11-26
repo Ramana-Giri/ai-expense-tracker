@@ -22,17 +22,17 @@ export default function RegisterPage() {
       return
     }
 
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters')
+    if (password.length < 8) {
+      setError('Password must be at least 8 characters')
       return
     }
 
     setLoading(true)
 
     try {
-      await register(name, email, password)
-      await login(email, password)
-      navigate('/dashboard')
+      const created = await register(name, email, password)
+      const session = await login(email, password, created.role || 'user')
+      navigate(session.user?.role === 'developer' ? '/developer' : '/dashboard')
     } catch (err) {
       setError(err.response?.data?.detail || 'Registration failed. Please try again.')
     } finally {

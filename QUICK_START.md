@@ -1,375 +1,115 @@
-# Quick Start Guide - AI Expense Tracker
+## Setup (Windows 11)
 
-Welcome! This guide will get you up and running in 5 minutes.
+### 1. Configure MongoDB Atlas
 
-## ⚡ 5-Minute Quick Start
+1. Create a MongoDB Atlas database and database user.
+2. Add the IP address of the machine running the backend to the Atlas network access list. For local development, avoid opening the cluster to the whole internet unless you understand the risk.
+3. Copy `backend/.env.example` to `backend/.env`.
+4. Set `MONGODB_URI` to your Atlas connection string and `MONGODB_DATABASE=ai_expense_tracker`.
+5. Add the developer login email to `DEVELOPER_EMAILS`.
+6. Set `FINANCE_MCP_DEVELOPER_EMAIL` to the same developer email.
+7. Replace `SECRET_KEY` with a long random secret. Generate one with:
+   `python -c "import secrets; print(secrets.token_urlsafe(48))"`
 
-### Prerequisites Check
-```bash
-python3 --version  # Should be 3.11+
-node --version     # Should be 18+
-npm --version      # Should be 8+
-```
+Keep `backend/.env` private. Never commit it or paste the MongoDB connection string into chat.
 
-### 1. Backend Setup (2 minutes)
-```bash
+### 2. Backend
+
+Open CMD or PowerShell:
+
+```powershell
 cd backend
-source venv/bin/activate      # Activate Python virtual environment
-uvicorn app.main:app --reload # Start backend
+py -3.12 -m venv .venv
+.venv\Scripts\activate
+python -m pip install --upgrade pip setuptools wheel
+python -m pip install -r requirements.txt
+copy .env.example .env
 ```
-✓ Backend running on: `http://localhost:8000`
-✓ API docs at: `http://localhost:8000/docs`
 
-### 2. Frontend Setup (2 minutes, new terminal)
-```bash
+Edit `.env` before starting the server. If you already created `.env`, do not overwrite it with the example.
+
+Start the API:
+
+```powershell
+python -m uvicorn app.main:app --reload --port 8000
+```
+
+The API checks MongoDB connectivity and creates indexes on startup. Verify:
+
+- Health: http://127.0.0.1:8000/api/health
+- API docs: http://127.0.0.1:8000/docs
+
+A successful health response reports `"status": "ok"` and `"database": "connected"`.
+
+### 3. Frontend
+
+Open a second terminal:
+
+```powershell
 cd frontend
-npm run dev  # Start development server
-```
-✓ Frontend running on: `http://localhost:5173`
-
-### 3. Test the App (1 minute)
-Open browser: `http://localhost:5173`
-- Register new account
-- Login
-- See dashboard
-
-**Done!** 🎉
-
----
-
-## 📚 Documentation Map
-
-### Getting Started
-- **[README.md](README.md)** - Full setup guide with all configuration options
-- **[QUICK_START.md](QUICK_START.md)** - This file, fastest way to get running
-
-### Understanding the Project
-- **[IMPLEMENTATION_SUMMARY.md](IMPLEMENTATION_SUMMARY.md)** - What's been built (technical overview)
-- **[PROJECT_STATUS.md](PROJECT_STATUS.md)** - Detailed status, metrics, and progress
-
-### Development
-- **[DEVELOPMENT_GUIDE.md](DEVELOPMENT_GUIDE.md)** - Architecture, stages, and roadmap
-- **[SETUP_VERIFICATION.md](SETUP_VERIFICATION.md)** - Verify everything works correctly
-- **[STAGE2_IMPLEMENTATION_GUIDE.md](STAGE2_IMPLEMENTATION_GUIDE.md)** - Next phase detailed guide
-
----
-
-## 🏗️ Project Structure (Key Files)
-
-```
-backend/
-├── app/
-│   ├── main.py                    # FastAPI app entry
-│   ├── models.py                  # Database models (6 tables)
-│   ├── schemas.py                 # Request/response schemas
-│   ├── security.py                # Authentication
-│   ├── encryption.py              # API key encryption
-│   └── routes/                    # 25 API endpoints
-│       ├── auth.py                ✅ Register, login
-│       ├── transactions.py        ✅ CRUD, export
-│       ├── categories.py          ✅ Manage categories
-│       ├── dashboard.py           ✅ Analytics & charts
-│       ├── budgets.py             ✅ Budget management
-│       ├── goals.py               ✅ Goals tracking
-│       └── ai.py                  📋 AI (placeholder)
-
-frontend/
-├── src/
-│   ├── pages/
-│   │   ├── LoginPage.jsx          ✅ Working
-│   │   ├── RegisterPage.jsx       ✅ Working
-│   │   ├── Dashboard.jsx          ✅ Working (partial)
-│   │   ├── Transactions.jsx       📋 Stub (ready for Stage 2)
-│   │   ├── Budgets.jsx            📋 Stub
-│   │   ├── Goals.jsx              📋 Stub
-│   │   ├── AIAssistant.jsx        📋 Stub
-│   │   └── Settings.jsx           📋 Stub
-│   ├── layouts/
-│   │   └── DashboardLayout.jsx    ✅ Responsive sidebar
-│   ├── context/
-│   │   └── AuthContext.jsx        ✅ Auth state
-│   └── utils/
-│       ├── api.js                 ✅ API client
-│       └── formatting.js          ✅ Format currencies
-```
-
-## 🚀 What Works Right Now
-
-### ✅ Fully Functional
-- User registration and login
-- JWT authentication with 7-day tokens
-- Dashboard layout (responsive)
-- 25 API endpoints
-- Database (SQLite, auto-initialized)
-- Default categories (18 categories created)
-- User data isolation (security)
-- API documentation (Swagger UI)
-
-### 📋 Ready for Implementation (Stage 2)
-- Transactions CRUD UI (backend ready)
-- Dashboard with real data (backend ready)
-- Budget management UI (backend ready)
-- Financial goals UI (backend ready)
-- CSV export (backend ready)
-
-### 🔄 Planned (Stages 3-5)
-- AI financial assistant
-- Automatic categorization
-- Affordability analysis
-- EMI calculations
-- Polish and testing
-
----
-
-## 🔑 Key Features
-
-### Backend (Python/FastAPI)
-- ✅ 6 database tables with relationships
-- ✅ 25 fully functional API endpoints
-- ✅ JWT authentication
-- ✅ Password hashing (bcrypt)
-- ✅ API key encryption (Fernet)
-- ✅ User data isolation
-- ✅ Input validation (Pydantic)
-- ✅ CORS configured
-- ✅ Auto-initialization
-
-### Frontend (React/Vite)
-- ✅ Responsive dashboard layout
-- ✅ Protected routes
-- ✅ Authentication state management
-- ✅ Chart library (Recharts)
-- ✅ Professional styling (Tailwind)
-- ✅ Mobile-friendly design
-- ✅ Icon library (Lucide)
-- ✅ Built with Vite (fast)
-
----
-
-## 📊 API Endpoints Ready
-
-| Feature | Endpoints | Status |
-|---------|-----------|--------|
-| Auth | 4 | ✅ Complete |
-| Transactions | 6 | ✅ Ready |
-| Categories | 4 | ✅ Ready |
-| Dashboard | 6 | ✅ Ready |
-| Budgets | 5 | ✅ Ready |
-| Goals | 5 | ✅ Ready |
-| AI | 5 | 📋 Partial |
-| System | 1 | ✅ Ready |
-
-See [IMPLEMENTATION_SUMMARY.md](IMPLEMENTATION_SUMMARY.md) for full API documentation.
-
----
-
-## 💾 Data Storage
-
-All amounts stored as **paise** (integers) to avoid floating-point errors:
-- 1 Rupee = 100 paise
-- ₹1,00,000 = 10,000,000 paise
-- Formatted for display: ₹1,00,000.00
-
-Database: **SQLite** at `backend/data/expense_tracker.db`
-
----
-
-## 🔐 Security Features
-
-- ✅ Password hashing with bcrypt
-- ✅ JWT tokens (7-day expiration)
-- ✅ API key encryption (Fernet)
-- ✅ User data isolation
-- ✅ CORS configuration
-- ✅ Input validation
-- ✅ SQL injection protection (ORM)
-- ✅ No secrets in code
-
----
-
-## 🧪 Testing
-
-### Manual Test: Register & Login
-```bash
-# Terminal 1: Backend
-cd backend && source venv/bin/activate && uvicorn app.main:app --reload
-
-# Terminal 2: Frontend
-cd frontend && npm run dev
-
-# Browser: http://localhost:5173
-# Click Register → Fill form → Create Account
-```
-
-### API Test: Health Check
-```bash
-curl http://localhost:8000/api/health
-# Response: {"status":"ok","message":"AI Expense Tracker is running"}
-```
-
-### API Test: Register User
-```bash
-curl -X POST http://localhost:8000/api/auth/register \
-  -H "Content-Type: application/json" \
-  -d '{
-    "name": "Test User",
-    "email": "test@example.com",
-    "password": "password123"
-  }'
-```
-
-See [SETUP_VERIFICATION.md](SETUP_VERIFICATION.md) for more tests.
-
----
-
-## 🎯 Next Steps
-
-### Immediate (You are here)
-1. ✅ Run backend: `cd backend && source venv/bin/activate && uvicorn app.main:app --reload`
-2. ✅ Run frontend: `cd frontend && npm run dev`
-3. ✅ Test registration/login
-4. ✅ Verify backend at `http://localhost:8000/docs`
-
-### Short Term (Stage 2 - 4-6 days)
-1. Implement Transaction management page
-2. Connect real data to Dashboard
-3. Implement Budget UI
-4. Implement Goals UI
-5. Add CSV export
-
-**Read**: [STAGE2_IMPLEMENTATION_GUIDE.md](STAGE2_IMPLEMENTATION_GUIDE.md)
-
-### Medium Term (Stage 3-4)
-1. Affordability analysis
-2. EMI calculations
-3. AI financial assistant
-4. Automatic categorization
-
-### Long Term (Stage 5)
-1. Polish UI/UX
-2. Comprehensive testing
-3. Performance optimization
-4. Production deployment
-
----
-
-## 📱 Browser Support
-
-- ✅ Chrome/Edge (latest)
-- ✅ Firefox (latest)
-- ✅ Safari (latest)
-- ✅ Mobile browsers (responsive design)
-
-## 💻 System Requirements
-
-- Python 3.11+
-- Node.js 18+
-- npm 8+
-- 500 MB free disk space
-- Modern web browser
-
----
-
-## 🆘 Troubleshooting
-
-### Backend won't start
-```bash
-cd backend
-rm -rf venv
-python -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
-```
-
-### Frontend build fails
-```bash
-cd frontend
-rm -rf node_modules package-lock.json
 npm install
 npm run dev
 ```
 
-### Port already in use
-```bash
-# Use different ports
-uvicorn app.main:app --port 8001
-npm run dev -- --port 5174
+Open http://localhost:5173.
+
+### 4. Tesseract OCR (for scanned PDFs)
+
+Install the Tesseract OCR Windows executable separately. Confirm the command is available:
+
+```powershell
+tesseract --version
 ```
 
-### Database errors
-```bash
-cd backend
-rm data/expense_tracker.db
-# Database will be recreated on next backend start
+If it is not on PATH, set `TESSERACT_CMD` in `backend/.env`, for example:
+
+```dotenv
+TESSERACT_CMD=C:\Program Files\Tesseract-OCR\tesseract.exe
 ```
 
-### Clear authentication
+The Python package `pytesseract` is only a wrapper; it does not install the Tesseract executable. Text-based PDFs do not need OCR. CSV and Excel generally provide the most reliable statement imports.
+
+## Role setup
+
+A new account is a normal `user` by default. Developer access is not selectable in the registration form. To enable it:
+
+1. Add the exact email to `DEVELOPER_EMAILS` in `backend/.env`.
+2. Register that email or log in again after changing the allow-list.
+3. Choose **Developer Login** on the login page.
+4. The developer console appears only for accounts whose server-side role is `developer`.
+
+If a user changes their email allow-list status, the backend reconciles the role on the next login.
+
+## Statement import notes
+
+- Supported formats: PDF, CSV, XLSX and XLSM (20 MB default; configurable).
+- For scanned PDFs, the OCR fallback is used when PDF text extraction returns too little text.
+- Imported rows must contain a transaction date, a narration/description, and debit/credit or amount information.
+- Amounts are stored as integer paise.
+- Imports are scoped to the signed-in user and deduplicated with a fingerprint. Duplicate rows are skipped rather than overwritten.
+- The parser preserves the narration extracted from the statement. It does not invent missing UPI remarks or expand bank-truncated descriptions.
+- For a statement with ambiguous columns, export CSV/Excel from the bank portal where possible and inspect the preview/summary before relying on the totals.
+
+## Tests and verification
+
+From `backend`:
+
+```powershell
+python -m pytest -q
+python -m compileall app
 ```
-# In browser console:
-localStorage.clear()
-# Or use incognito mode
-```
 
-See [SETUP_VERIFICATION.md](SETUP_VERIFICATION.md) for more help.
+The parser tests cover debit/credit classification and fingerprint stability. A live MongoDB Atlas connection, a local Tesseract installation, the Copilot CLI process and frontend production build must be verified in your environment; these are not simulated by the parser tests.
 
----
+## Security notes
 
-## 📞 Getting Help
+- Keep MongoDB credentials and `SECRET_KEY` in `backend/.env`.
+- Developer role is assigned only by the backend allow-list.
+- Finance MCP tools are read-only.
+- Each tool call records actor, arguments, result/status and duration in MongoDB. The developer console is intentionally privileged and can inspect this telemetry.
+- Never expose the developer MCP server to the public internet; it is a local stdio process.
 
-1. **Read Documentation**
-   - [README.md](README.md) - Complete setup
-   - [DEVELOPMENT_GUIDE.md](DEVELOPMENT_GUIDE.md) - Architecture
-   - [STAGE2_IMPLEMENTATION_GUIDE.md](STAGE2_IMPLEMENTATION_GUIDE.md) - Next phase
 
-2. **Check API Docs**
-   - Visit `http://localhost:8000/docs` (Swagger UI)
-   - Try endpoints directly in browser
-
-3. **Verify Installation**
-   - Run [SETUP_VERIFICATION.md](SETUP_VERIFICATION.md) checklist
-
----
-
-## 🎉 Success Indicators
-
-You're all set when:
-- [x] Backend starts on `http://localhost:8000`
-- [x] Frontend starts on `http://localhost:5173`
-- [x] Can see API docs at `http://localhost:8000/docs`
-- [x] Can register and login from browser
-- [x] Can see dashboard with navigation menu
-- [x] No console errors in browser
-- [x] No errors in backend terminal
-
----
-
-## 📊 Project Statistics
-
-| Metric | Value |
-|--------|-------|
-| Total Files | 40+ |
-| Backend Code | ~3,500 lines |
-| Frontend Code | ~2,000 lines |
-| Documentation | ~1,500 lines |
-| API Endpoints | 32/36 (89%) |
-| Database Tables | 6 |
-| Default Categories | 18 |
-| Test Coverage | Manual ✅ |
-
----
-
-## 🔗 Quick Links
-
-- **Backend Docs**: http://localhost:8000/docs (when running)
-- **Frontend App**: http://localhost:5173 (when running)
-- **Database**: `backend/data/expense_tracker.db`
-- **Config**: `backend/.env`
-
----
-
-**Ready to build?** Continue to [STAGE2_IMPLEMENTATION_GUIDE.md](STAGE2_IMPLEMENTATION_GUIDE.md) 🚀
-
-**Want to understand better?** Read [IMPLEMENTATION_SUMMARY.md](IMPLEMENTATION_SUMMARY.md) 📚
-
-**Last Updated**: November 2024
-**Status**: ✅ Production Ready - Foundation Complete
+#### Frontend dependency/security notes
+- Do not run `npm audit fix --force` blindly: it can install breaking major-version changes. Review `npm audit` and update affected packages deliberately.
+- If npm reports that `esbuild` install scripts are pending approval, review and approve the package with `npm approve-scripts esbuild` when you trust the dependency, then restart Vite.

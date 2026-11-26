@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { X } from 'lucide-react'
-import { transactionAPI } from '../utils/api'
+import { transactionAPI, paymentMethodAPI } from '../utils/api'
 
 // Default payment methods
 const DEFAULT_PAYMENT_METHODS = [
@@ -30,16 +30,14 @@ export default function TransactionModal({ isOpen, onClose, onSuccess, transacti
   const [filteredCategories, setFilteredCategories] = useState([])
   const [paymentMethods, setPaymentMethods] = useState(DEFAULT_PAYMENT_METHODS)
 
-  // Load payment methods from localStorage
+  // Payment methods are account-scoped MongoDB records.
   useEffect(() => {
-    const saved = localStorage.getItem('paymentMethods')
-    if (saved) {
-      try {
-        setPaymentMethods(JSON.parse(saved))
-      } catch {
-        setPaymentMethods(DEFAULT_PAYMENT_METHODS)
-      }
-    }
+    if (!isOpen) return
+    let active = true
+    paymentMethodAPI.getAll()
+      .then(({ data }) => { if (active) setPaymentMethods(data.map(item => item.name)) })
+      .catch(() => { if (active) setPaymentMethods(DEFAULT_PAYMENT_METHODS) })
+    return () => { active = false }
   }, [isOpen])
 
   // Set up form data when editing or modal opens
@@ -47,7 +45,7 @@ export default function TransactionModal({ isOpen, onClose, onSuccess, transacti
     if (isOpen) {
       if (transaction) {
         setFormData({
-          amount_paise: Math.floor(transaction.amount_paise / 100),
+          amount_paise: transaction.amount_paise / 100,
           transaction_type: transaction.transaction_type,
           category_id: transaction.category_id,
           description: transaction.description,
@@ -147,7 +145,7 @@ export default function TransactionModal({ isOpen, onClose, onSuccess, transacti
         transaction_type: formData.transaction_type,
         description: formData.description.trim(),
         merchant: formData.merchant.trim() || undefined,
-        transaction_date: new Date(formData.transaction_date).toISOString(),
+        transaction_date: formData.transaction_date,
         payment_method: formData.payment_method || undefined,
         notes: formData.notes.trim() || undefined,
       }

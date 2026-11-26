@@ -4,8 +4,8 @@ const API_BASE = '/api'
 
 // Transactions
 export const transactionAPI = {
-  getAll: (filters = {}) => 
-    axios.get(`${API_BASE}/transactions`, { params: filters }),
+  getAll: (filters = {}) =>
+    axios.get(`${API_BASE}/transactions`, { params: { limit: 500, ...filters } }),
   create: (data) =>
     axios.post(`${API_BASE}/transactions`, data),
   update: (id, data) =>
@@ -110,5 +110,15 @@ export const developerAPI = {
   overview: () => axios.get(`${API_BASE}/agent/overview`),
   tools: () => axios.get(`${API_BASE}/agent/tools`),
   calls: () => axios.get(`${API_BASE}/agent/calls`),
+  runs: () => axios.get(`${API_BASE}/agent/runs`),
   execute: (tool_name, arguments_) => axios.post(`${API_BASE}/agent/execute`, { tool_name, arguments: arguments_ }),
+}
+
+
+// Payment methods (built-in defaults and user-defined methods stored in MongoDB)
+export const paymentMethodAPI = {
+  getAll: () => axios.get(`${API_BASE}/payment-methods`),
+  create: (data) => axios.post(`${API_BASE}/payment-methods`, data),
+  update: (id, data) => axios.put(`${API_BASE}/payment-methods/${id}`, data),
+  delete: (id) => axios.delete(`${API_BASE}/payment-methods/${id}`),
 }
